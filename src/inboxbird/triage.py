@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import asdict
-from email.utils import parseaddr
+from email.utils import getaddresses, parseaddr
 from importlib.resources import files
 
 from .agent_runner import AgentRunner, _InvalidJSON
@@ -22,11 +22,23 @@ _NOTIFICATION = re.compile(
     r"\b(?:alert|failed|succeeded|workflow|build|deployment|usage|incident|"
     r"notification|status|budget|calendar|invitation|invite)\b", re.I,
 )
-_SYSTEM_DOMAINS = ("amazonaws.com", "amazon.com", "github.com", "vercel.com", "stripe.com", "docusign.net")
-_SYSTEM_ROLE = re.compile(
-    r"^(?:no[.-]?reply|do[.-]?not[.-]?reply|notifications?|alerts?|billing|receipts?|invoices|"
-    r"calendar|updates|payouts?|payments?|ci|contracts?)(?:[+.-].*)?$"
+_SYSTEM_DOMAINS = (
+    "amazonaws.com", "amazon.com", "cloud.google.com", "accounts.google.com", "github.com", "gitlab.com",
+    "vercel.com", "circleci.com", "buildkite.com", "travis-ci.com", "travis-ci.org", "stripe.com", "docusign.net",
 )
+_SYSTEM_ROLE = re.compile(
+    r"no[._-]?reply|do[._-]?not[._-]?reply|mailer[._-]?daemon|postmaster|bounce|notifications?|alerts?|dmarc"
+)
+_SERVICE_ROLE = re.compile(r"(?:billing|receipts?|invoices|calendar|updates|payouts?|payments?|contracts?)(?:[+.-].*)?")
+_SYSTEM_SUBJECT = re.compile(
+    r"\b(?:security alert|sign[ ‐‑-]?in|new login|two[ ‐‑-]factor|2fa|security key|"
+    r"verification (?:(?:is |was )?(?:past due|required)|code)|"
+    r"password (?:was |has been )?(?:reset|changed)|account (?:was |has been )?recovered|"
+    r"new notifications? since|events? happening)\b|\breport domain\s*:", re.I,
+)
+_CI_FAILURE = re.compile(r"\b(?:run|build) failed\b", re.I)
+_REPOSITORY = re.compile(r"(?<![\w./-])([\w.-]+(?:/[\w.-]+)+)(?![\w./-])")
+_MARKETING = re.compile(r"\b(?:offers?|digest|new content|sale|newsletter|discounts?|deals?)\b", re.I)
 _DEMO_SYSTEM = re.compile(
     r"\b(?:aws|stripe|github actions|vercel|calendar|docusign|cloud billing|"
     r"ci build|metered usage|e-signature)\b", re.I,
@@ -52,10 +64,38 @@ def _update_reason(email: Email, *, calendar: bool = False, automatic: bool = Fa
         return _short(f"{kind} from {sender}: {event}" if event else f"{kind} from {sender}")
     if transaction := re.search(r"\b(?:invoice|receipt|payout|payment|statement)\b", subject, re.I):
         return _short(f"{transaction[0].capitalize()} from {sender}")
-    if re.match(r"^(?:build failed|usage alert|contract signed):", subject, re.I):
+    if re.match(r"^(?:usage alert|contract signed):", subject, re.I):
         return _short(subject)
     kind = "Automated message" if automatic else "Service update"
     return _short(f"{kind} from {sender}: {subject}" if subject else f"{kind} from {sender}")
+
+
+def _automated_address(address: str) -> bool:
+    local, _, domain = address.casefold().rpartition("@")
+    if local == "ci" or _SYSTEM_ROLE.search(local):
+        return True
+    return any(domain == host or domain.endswith("." + host) for host in _SYSTEM_DOMAINS)
+
+
+def _system_notice(subject: str) -> bool:
+    # A direct request about a security feature can still be genuine correspondence.
+    if re.match(r"^(?:re:\s*)?(?:can|could|would|will|should|how|why|when|where|what)\b", subject, re.I):
+        return False
+    return bool(_SYSTEM_SUBJECT.search(subject))
+
+
+def is_automated(email: Email) -> bool:
+    """Check every reply destination and the original sender, even for VIP or previously sorted mail."""
+    headers = {key.lower(): value for key, value in email.headers.items()}
+    submitted = headers.get("auto-submitted", "").partition(";")[0].strip().lower()
+    if submitted and submitted != "no":
+        return True
+    for field in (headers.get("reply-to"), email.from_addr):
+        if field and any(_automated_address(addr) for _, addr in getaddresses([field])):
+            return True
+    # Older inboxes may contain pending security notices from ordinary support addresses.
+    subject = " ".join(email.subject.split())
+    return _system_notice(subject) or bool(_CI_FAILURE.search(subject))
 
 
 def heuristic_classify(email: Email, settings: Settings) -> Triage | None:
@@ -68,6 +108,24 @@ def heuristic_classify(email: Email, settings: Settings) -> Triage | None:
 
     # Adapted from MailForge (MIT-0), src/mailforge/mail/header_facts.py
     headers = {key.lower(): value.strip().lower() for key, value in email.headers.items()}
+    subject = " ".join(email.subject.split())
+    if _CI_FAILURE.search(subject):
+        repo = _REPOSITORY.search(subject)
+        reason = f"CI failed: {repo[1]}" if repo else f"CI failed: {_sender(email)} · {subject}"
+        return Triage(email.id, Tray.UPDATES_BILLS, 1, _short(reason))
+    if _system_notice(subject):
+        return Triage(email.id, Tray.UPDATES_BILLS, reason=_short(f"{subject} — {_sender(email)}"))
+    if _CALENDAR.match(subject) or "text/calendar" in headers.get("content-type", ""):
+        return Triage(email.id, Tray.UPDATES_BILLS, reason=_update_reason(email, calendar=True))
+
+    # Service notifications can carry the same list headers as newsletters.
+    marketing = headers.get("list-unsubscribe") and _MARKETING.search(subject)
+    if is_automated(email):
+        if not marketing or _REPOSITORY.search(subject):
+            return Triage(email.id, Tray.UPDATES_BILLS, reason=_update_reason(email, automatic=True))
+    elif _SERVICE_ROLE.fullmatch(local) and (_TRANSACTION.search(subject) or _NOTIFICATION.search(subject)):
+        return Triage(email.id, Tray.UPDATES_BILLS, reason=_update_reason(email))
+
     precedence = headers.get("precedence", "").split(";", 1)[0].strip()
     if headers.get("list-unsubscribe"):
         signal = "Newsletter with an unsubscribe link"
@@ -80,19 +138,6 @@ def heuristic_classify(email: Email, settings: Settings) -> Triage | None:
     if signal:
         return Triage(email.id, Tray.PROMOS_NEWSLETTERS, reason=_short(f"{signal} from {_sender(email)}"))
 
-    subject = email.subject.strip()
-    if _CALENDAR.match(subject) or "text/calendar" in headers.get("content-type", ""):
-        return Triage(email.id, Tray.UPDATES_BILLS, reason=_update_reason(email, calendar=True))
-
-    auto_submitted = headers.get("auto-submitted", "").split(";", 1)[0].strip()
-    if auto_submitted and auto_submitted != "no":
-        return Triage(email.id, Tray.UPDATES_BILLS, reason=_update_reason(email, automatic=True))
-
-    service = any(domain == host or domain.endswith(f".{host}") for host in _SYSTEM_DOMAINS)
-    if (service or _SYSTEM_ROLE.fullmatch(local)) and (
-        _TRANSACTION.search(subject) or _NOTIFICATION.search(subject)
-    ):
-        return Triage(email.id, Tray.UPDATES_BILLS, reason=_update_reason(email))
     return None
 
 

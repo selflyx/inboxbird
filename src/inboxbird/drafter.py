@@ -13,8 +13,9 @@ from .agent_runner import AgentRunner
 from .config import Settings
 from .db import DB
 from .models import Draft, DraftStatus, Email, GuardrailResult, Tray
-from .triage import _prompt_email, _template
+from .triage import _prompt_email, _template, is_automated
 
+_NO_REPLY = "Reply address does not accept mail"
 _FIELD = (
     r"(?i:(?:(?:your|sender|recipient|customer|client|first|last|full|contact)[ _-]+)*"
     r"(?:name|company(?:[ _-]+name)?|email(?:[ _-]+address)?|address|date|time|"
@@ -125,13 +126,14 @@ def _repeats_original(body: str, original: str) -> bool:
 
 # Adapted from claude-email (MIT), hooks/pre-send-check.sh and email/SKILL.md
 def check_draft(body: str, original: Email, *, max_words: int, link_allowlist: list[str]) -> GuardrailResult:
+    flags = [_NO_REPLY] if is_automated(original) else []
     if not body.strip():
-        return GuardrailResult(False, ["Draft is empty."])
+        return GuardrailResult(False, [*flags, "Draft is empty."])
 
-    flags = [
+    flags.extend(
         f"Unfilled placeholder: {value}"
         for value in dict.fromkeys(match[0] for match in _PLACEHOLDER.finditer(body))
-    ]
+    )
     original_text = f"{original.subject}\n{original.body_text or original.snippet}"
     allowed = {
         _address_domain(original.account),
@@ -193,9 +195,17 @@ def draft_all(db: DB, runner: AgentRunner, settings: Settings, mail=None) -> lis
     max_words = _max_words(profile)
     drafts = []
     for email, _, existing in db.list_tray(Tray.NEEDS_REPLY, limit=-1):
+        if existing is not None and existing.status != DraftStatus.PENDING:
+            continue
+        if is_automated(email):
+            # A previously misclassified dry-run draft must never reach the next live append.
+            if existing is not None and existing.id is not None:
+                db.update_draft(existing.id, status=DraftStatus.FLAGGED, flags=[*existing.flags, _NO_REPLY])
+            db.audit("agent", "draft_skipped", email.id, {"reason": _NO_REPLY})
+            continue
         if existing is not None:
             # A dry run leaves pending drafts local; the next live run puts them in the mailbox once.
-            if mail is not None and existing.status == DraftStatus.PENDING and existing.id is not None:
+            if mail is not None and existing.id is not None:
                 try:
                     drafts.append(save_to_mailbox(db, existing.id, mail))
                 except ValueError:

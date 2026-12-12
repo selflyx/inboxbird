@@ -293,3 +293,58 @@ def test_mock_pipeline_on_contract_demo_scenarios(inbox):
     assert all(draft.status == DraftStatus.PENDING and not draft.flags for draft in drafts)
     assert len({draft.body for draft in drafts}) == 7
     assert any(re.search(r"Thursday at 3 pm", draft.body) for draft in drafts)
+
+
+@pytest.mark.parametrize("fields", [
+    {"from_addr": "CloudPlatform-noreply@google.com"},
+    {"from_addr": "support@npmjs.com", "subject": "[npm] Two-factor authentication enabled"},
+    {"from_addr": "dmarcreport@microsoft.com"},
+    {"from_addr": "robot@notifications.gitlab.com"},
+    {"headers": {"Auto-Submitted": "auto-replied; type=vacation"}},
+    {"headers": {"Reply-To": "Team <do-not-reply@team.example>"}},
+    {"headers": {"reply-to": "person@team.example, bounce@team.example"}},
+    {"from_addr": "nse_alerts@nse.co.in", "headers": {"reply-to": "service@team.example"}},
+])
+def test_automated_message_forced_into_needs_reply_is_audited_and_skipped(inbox, fields):
+    settings, db = inbox
+    original = email(**fields)
+    db.upsert_email(original)
+    db.set_triage(Triage(original.id, Tray.NEEDS_REPLY, source="mock"))
+    mail = Mail(settings)
+    assert draft_all(db, Replies(), settings, mail) == []
+    assert not mail.saved and not db.list_drafts()
+    entry, = db.recent_audit()
+    assert (entry["actor"], entry["action"], entry["target"]) == ("agent", "draft_skipped", original.id)
+    assert entry["detail"]["reason"] == "Reply address does not accept mail"
+    check = check_draft("Thursday works.", original, max_words=80, link_allowlist=[])
+    assert not check.ok and "Reply address does not accept mail" in check.flags
+
+
+def test_stale_automated_pending_draft_cannot_be_appended(inbox):
+    settings, db = inbox
+    message = email(from_addr="no-reply@birch.example")
+    db.upsert_email(message)
+    db.set_triage(Triage(message.id, Tray.NEEDS_REPLY))
+    draft_id = db.upsert_draft(Draft(message.id, "Thursday works."))
+    mail = Mail(settings)
+    assert draft_all(db, Replies(), settings, mail) == []
+    assert db.get_draft(draft_id).status == DraftStatus.FLAGGED
+    with pytest.raises(ValueError, match="Reply address does not accept mail"):
+        save_to_mailbox(db, draft_id, mail)
+    assert not mail.saved
+
+
+def test_vip_notification_stays_visible_but_only_human_draft_is_saved(inbox):
+    settings, db = inbox
+    settings.vip_senders = ["no-reply@birch.example"]
+    for message in (email("vip", from_addr=settings.vip_senders[0]), email("person")):
+        db.upsert_email(message)
+    runner = AgentRunner("mock")
+    stats = run_triage(db, runner, settings)
+    assert stats["by_tray"]["NEEDS_REPLY"] == 2
+    mail = Mail(settings)
+    draft, = draft_all(db, runner, settings, mail)
+    assert draft.email_id == "person" and draft.status == DraftStatus.SAVED
+    assert mail.saved == [("person", draft.body)]
+    assert db.draft_for_email("vip") is None
+    assert any(row["action"] == "draft_skipped" and row["target"] == "vip" for row in db.recent_audit())

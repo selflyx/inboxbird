@@ -44,14 +44,22 @@ def _fail(message: str) -> NoReturn:
     raise typer.Exit(1)
 
 
+def _resolve_home(home: Path | None, project_env: dict[str, str | None]) -> Path:
+    if home is not None:
+        return home.expanduser()
+    configured = project_env.get("INBOXBIRD_HOME")
+    if configured and not os.environ.get("INBOXBIRD_HOME"):
+        return Path(configured).expanduser()
+    return home_dir()
+
+
 def _load_settings(home: Path | None = None, *, home_only: bool = False, **overrides) -> Settings:
-    data_home = home.expanduser() if home is not None else home_dir()
+    use_project = home is None and not home_only
+    project_env = dotenv_values(".env", interpolate=False) if use_project else {}
+    data_home = _resolve_home(home, project_env)
     data_home.mkdir(parents=True, exist_ok=True, mode=0o700)
-    directory = data_home
-    if home is None and not home_only:
-        project_env = dotenv_values(".env", interpolate=False)
-        if Path("inboxbird.yaml").is_file() or any(var in project_env for var in _ENV):
-            directory = Path.cwd()
+    project_config = use_project and (Path("inboxbird.yaml").is_file() or any(var in project_env for var in _ENV))
+    directory = Path.cwd() if project_config else data_home
 
     config_path = directory / "inboxbird.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8")) if config_path.is_file() else {}
@@ -61,13 +69,14 @@ def _load_settings(home: Path | None = None, *, home_only: bool = False, **overr
         raise ValueError("inboxbird.yaml must contain a mapping.")
     config.pop("imap_password", None)
     # Read a credential from the same directory as its mailbox configuration. MCP ignores the launcher's cwd.
-    file_env = dotenv_values(directory / ".env", interpolate=False)
+    file_env = project_env if project_config else dotenv_values(directory / ".env", interpolate=False)
     for var, setting in _ENV.items():
         value = os.environ.get(var) or file_env.get(var)
         if value:
             config[setting] = value
     config.update({key: value for key, value in overrides.items() if value is not None})
-    if home is not None or "home" not in config:
+    env_home = os.environ.get("INBOXBIRD_HOME") or project_env.get("INBOXBIRD_HOME")
+    if home is not None or env_home or "home" not in config:
         config["home"] = data_home
     settings = Settings.model_validate(config)
     settings.home.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -115,13 +124,12 @@ def init(home: HomeOption = None) -> None:
     from .agent_runner import detect_provider
     from .mail_client import MailClient, MailError
 
-    data_home = home.expanduser() if home is not None else home_dir()
+    project_env = dotenv_values(".env", interpolate=False) if home is None else {}
+    data_home = _resolve_home(home, project_env)
     data_home.mkdir(parents=True, exist_ok=True, mode=0o700)
     if any((data_home / name).exists() for name in ("inboxbird.yaml", ".env")):
         _fail(f"Setup files already exist in {data_home}. Edit them there or choose another --home.")
-    if home is None and (Path("inboxbird.yaml").is_file() or any(
-        key in _ENV for key in dotenv_values(".env", interpolate=False)
-    )):
+    if home is None and (Path("inboxbird.yaml").is_file() or any(key in _ENV for key in project_env)):
         _fail("Inboxbird project settings already exist here. Edit them or choose another --home.")
 
     provider = detect_provider()

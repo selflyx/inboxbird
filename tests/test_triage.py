@@ -155,3 +155,101 @@ def test_run_triage_records_new_messages_and_batch_count(tmp_path):
         assert run_triage(db, runner, settings)["agent_calls"] == 0
     finally:
         db.close()
+
+
+_UNSUBSCRIBE = {"List-Unsubscribe": "<https://skool.example/unsubscribe>"}
+_REPO_HEADERS = {"List-ID": "<repo.owner.github.com>"}
+
+
+@pytest.mark.parametrize(("sender", "subject", "headers"), [
+    ("CloudPlatform-noreply@google.com", "[Action required] Your verification is past due", {}),
+    ("noreply@skool.com", "10 new notifications since 12:30 pm", _UNSUBSCRIBE),
+    ("noreply@skool.com", "1 event happening tomorrow", _UNSUBSCRIBE),
+    ("noreply@skool.com", "X posted a question", _UNSUBSCRIBE),
+    ("noreply@skool.com", "2 new notifications since 2:11 am", _UNSUBSCRIBE),
+    ("nse_alerts@nse.co.in", "Funds/Securities Balance", {}),
+    ("dmarcreport@microsoft.com", "Report Domain: example.com Submitter: mail.example", {}),
+    ("support@npmjs.com", "[npm] Two-factor authentication enabled", {}),
+    ("support@npmjs.com", "[npm] A security key was added", {}),
+    ("no-reply@accounts.google.com", "Your Google Account was recovered successfully", {}),
+    ("notifications@github.com", "[owner/repo] Run failed: tests", _REPO_HEADERS),
+    ("notifications@github.com", "Re: [owner/repo] PR title", _REPO_HEADERS),
+    ("no-reply@accounts.google.com", "Security alert for your account", {}),
+])
+def test_real_inbox_notifications_bypass_model(tmp_path, sender, subject, headers):
+    original = email(from_addr=sender, subject=subject, headers=headers,
+                     body_text="Please review. Questions? Click here to pay or avoid suspension.")
+    runner = Provider([])
+    row, = classify([original], runner, Settings(home=tmp_path))
+    assert not runner.prompts
+    assert row.tray == Tray.UPDATES_BILLS and row.source == "heuristic"
+    assert 0 < len(row.reason) < 90
+    if "Run failed" in subject:
+        assert (row.urgency, row.reason) == (1, "CI failed: owner/repo")
+
+
+@pytest.mark.parametrize("local", [
+    "marketing.No_Reply", "dailyDoNotReply", "do-not-reply", "MAILER-DAEMON", "postmaster",
+    "bounce+list", "myNotification", "team_notifications", "sys-alert", "nse_alerts", "DMARCreports",
+])
+def test_automated_local_parts_do_not_require_subject_keywords(tmp_path, local):
+    original = email(from_addr=f"Team <{local}@birch.example>", subject="Can you help?")
+    assert heuristic_classify(original, Settings(home=tmp_path)).tray == Tray.UPDATES_BILLS
+
+
+@pytest.mark.parametrize("subject", [
+    "Security alert for your account", "New sign-in", "New login from a browser", "Two-factor enabled",
+    "New sign‑in detected", "Two‑factor authentication enabled", "2FA enabled",
+    "Security key removed", "Your verification code", "Verification required",
+    "Your verification is past due", "Password reset", "Your password was changed",
+    "Account recovered successfully", "Report Domain: pine.example", "3 new notifications since noon",
+    "One event happening tomorrow",
+])
+def test_system_subjects_win_over_unsubscribe_from_any_sender(tmp_path, subject):
+    original = email(subject=subject, headers={"List-Unsubscribe": "<mailto:leave@birch.example>"})
+    assert heuristic_classify(original, Settings(home=tmp_path)).tray == Tray.UPDATES_BILLS
+
+
+@pytest.mark.parametrize("domain", [
+    "github.com", "gitlab.com", "deploy.vercel.com", "circleci.com", "sns.amazonaws.com", "cloud.google.com",
+])
+def test_service_sender_before_list_id(tmp_path, domain):
+    original = email(from_addr=f"bot@{domain}", subject="Your project changed", headers=_REPO_HEADERS)
+    assert heuristic_classify(original, Settings(home=tmp_path)).tray == Tray.UPDATES_BILLS
+    failed = replace(original, subject="[team/worker] Build failed: checks")
+    result = heuristic_classify(failed, Settings(home=tmp_path))
+    assert (result.tray, result.urgency, result.reason) == (Tray.UPDATES_BILLS, 1, "CI failed: team/worker")
+
+
+@pytest.mark.parametrize("subject", ["Weekly digest", "New offers", "New content for you", "Summer sale"])
+def test_unsubscribe_requires_marketing_for_automated_sender(tmp_path, subject):
+    settings = Settings(home=tmp_path)
+    message = email(from_addr="no-reply@brand.example", subject=subject)
+    assert heuristic_classify(message, settings).tray == Tray.UPDATES_BILLS
+    newsletter = replace(message, headers={"List-Unsubscribe": "<mailto:leave@brand.example>"})
+    assert heuristic_classify(newsletter, settings).tray == Tray.PROMOS_NEWSLETTERS
+    notice = replace(newsletter, subject="The registration window is open")
+    assert heuristic_classify(notice, settings).tray == Tray.UPDATES_BILLS
+
+
+def test_human_question_and_vip_are_still_visible(tmp_path):
+    settings = Settings(home=tmp_path, vip_senders=["noreply@birch.example"])
+    human = email(from_addr="Robin <human@notgithub.com>", headers={"Auto-Submitted": "no; note=manual"})
+    assert heuristic_classify(human, settings) is None
+    row, = classify([human], AgentRunner("mock"), settings)
+    assert row.tray == Tray.NEEDS_REPLY
+    vip = email(from_addr="noreply@birch.example", subject="Security alert", headers=_REPO_HEADERS)
+    result = heuristic_classify(vip, settings)
+    assert (result.tray, result.urgency) == (Tray.NEEDS_REPLY, 2)
+
+
+def test_security_feature_question_from_human_still_reaches_model(tmp_path):
+    message = email(subject="Could you review our sign-in design?")
+    row, = classify([message], AgentRunner("mock"), Settings(home=tmp_path))
+    assert row.tray == Tray.NEEDS_REPLY and row.source == "mock"
+
+
+def test_repository_updates_with_marketing_words_are_not_newsletters(tmp_path):
+    message = email(from_addr="notifications@github.com", subject="Re: [org/project] Fix newsletter view",
+                    headers={**_REPO_HEADERS, **_UNSUBSCRIBE})
+    assert heuristic_classify(message, Settings(home=tmp_path)).tray == Tray.UPDATES_BILLS

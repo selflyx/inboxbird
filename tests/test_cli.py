@@ -265,3 +265,54 @@ def test_mcp_uses_private_mailbox_settings_even_when_launched_from_a_project(tmp
     assert settings.has_mailbox
     assert settings.imap_host == "imap.inboxbird.example"
     assert settings.imap_password == "private-test-credential"
+
+
+def test_project_dotenv_selects_database_home(tmp_path, monkeypatch):
+    monkeypatch.delenv("INBOXBIRD_HOME")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "default"))
+    (tmp_path / ".env").write_text('INBOXBIRD_HOME="project data"\nINBOXBIRD_PROVIDER=mock\n')
+    result = runner.invoke(cli.app, ["status"])
+    assert result.exit_code == 0 and "Configured provider: mock" in result.output
+    assert (tmp_path / "project data/inboxbird.db").is_file()
+    assert not (tmp_path / "default/.inboxbird").exists()
+    assert "INBOXBIRD_HOME" not in cli.os.environ
+
+
+def test_explicit_and_process_home_override_dotenv(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text("INBOXBIRD_HOME=project\n")
+    monkeypatch.setenv("INBOXBIRD_HOME", str(tmp_path / "process"))
+    assert runner.invoke(cli.app, ["status", "--home", "explicit"]).exit_code == 0
+    assert (tmp_path / "explicit/inboxbird.db").is_file()
+    assert not (tmp_path / "process").exists()
+    assert runner.invoke(cli.app, ["status"]).exit_code == 0
+    assert (tmp_path / "process/inboxbird.db").is_file()
+    assert not (tmp_path / "project").exists()
+
+
+def test_mcp_home_ignores_launch_directory_dotenv(tmp_path, monkeypatch):
+    monkeypatch.delenv("INBOXBIRD_HOME")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "private"))
+    (tmp_path / ".env").write_text("INBOXBIRD_HOME=project\nINBOXBIRD_PROVIDER=mock\n")
+    settings = cli._load_settings(home_only=True)
+    assert settings.home == tmp_path / "private/.inboxbird"
+    assert settings.provider != "mock" and not (tmp_path / "project").exists()
+
+
+def test_home_only_in_project_env_uses_selected_mailbox_settings(tmp_path, monkeypatch):
+    monkeypatch.delenv("INBOXBIRD_HOME")
+    home = tmp_path / "chosen"
+    home.mkdir()
+    (tmp_path / ".env").write_text("INBOXBIRD_HOME=chosen\n")
+    (home / ".env").write_text("INBOXBIRD_PROVIDER=mock\n")
+    result = runner.invoke(cli.app, ["status"])
+    assert result.exit_code == 0 and "Configured provider: mock" in result.output
+    assert (home / "inboxbird.db").is_file()
+
+
+def test_init_and_status_share_project_home(tmp_path, monkeypatch, integrations):
+    monkeypatch.delenv("INBOXBIRD_HOME")
+    (tmp_path / ".env").write_text("INBOXBIRD_HOME=setup\n")
+    result = runner.invoke(cli.app, ["init"], input="imap.birch.example\nuser@birch.example\nlocal-test\n")
+    assert result.exit_code == 0
+    assert (tmp_path / "setup/inboxbird.yaml").is_file()
+    assert cli._load_settings().has_mailbox
