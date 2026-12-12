@@ -43,9 +43,14 @@ Mailbox Drafts <-- Clean draft <-- Run checks <---------------+
 
 ## Quick start
 
+```sh
+git clone https://github.com/selflyx/inboxbird.git
+cd inboxbird
+```
+
 ### Let Claude set it up
 
-Open this repository in Claude Code and say “Set up Inboxbird for me.” The setup steps are in [CLAUDE.md](CLAUDE.md).
+Run `claude` in the cloned folder and say “Set up Inboxbird for me.” The setup steps are in [CLAUDE.md](CLAUDE.md).
 
 ### Set it up yourself
 
