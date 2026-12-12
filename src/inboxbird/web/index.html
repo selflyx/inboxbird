@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inboxbird · Today</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-bird" viewBox="0 0 24 24"><path d="M3 14.5h5l4.5-7.2a4.6 4.6 0 0 1 7.5 0l2.1 2.8h-4.2A8.2 8.2 0 0 1 10 17H3l4.5-2.5"/><path d="M11.4 17 10 20m7.1-11.9h.1"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="m10 8-5 4 5 4m-5-4h10a4 4 0 0 1 4 4v1"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 20V4l3 2 3-2 3 2 3-2v16l-3-2-3 2-3-2-3 2Zm4-10h4m-4 4h4"/></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8m-8 3.5h4m-4 3h6"/></symbol>
+    <symbol id="i-noise" viewBox="0 0 24 24"><path d="M4 10v4m4-7v10m4-13v16m4-13v10m4-7v4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.1m3.3 0h.1m3.3 0h.1m3.3 0h.1M8 14h8"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.3A8.4 8.4 0 0 1 8.7 4 8.6 8.6 0 1 0 20 15.3Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.4-6.4L17 7M7 17l-1.4 1.4m12.8 0L17 17M7 7 5.6 5.6"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="4" rx="1"/><path d="M6 9v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9m-8 4h4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M13 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8Zm0 0v6h6m-10 4h6m-6 3h4"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6m-6-6h12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13 6.5 6h11l2.5 7v5H4Zm0 0h5l1.5 2h3l1.5-2h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8h.1"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-bird"/></svg></span>
+      <span>Inboxbird</span>
+    </div>
+    <div class="top-tools">
+      <button class="icon-button mobile-help" id="mobile-help" type="button" aria-label="Keyboard shortcuts">
+        <svg class="icon" aria-hidden="true"><use href="#i-keys"/></svg>
+      </button>
+      <button class="icon-button" id="theme" type="button" aria-label="Switch color theme">
+        <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <header class="today">
+      <div class="today-copy">
+        <h1>Today</h1>
+        <p id="headline" aria-live="polite">Opening your inbox…</p>
+      </div>
+      <time id="today-date" class="today-date"></time>
+    </header>
+
+    <aside class="rail">
+      <nav aria-label="Inbox trays" class="tray-nav">
+        <h2>Trays</h2>
+        <ul>
+          <li><button type="button" class="tray" data-tray="NEEDS_REPLY" aria-pressed="true" aria-keyshortcuts="1">
+            <svg class="icon" aria-hidden="true"><use href="#i-reply"/></svg>
+            <span class="tray-label">Needs reply</span><span class="tray-count" aria-label="Message count">0</span><kbd aria-hidden="true">1</kbd>
+          </button></li>
+          <li><button type="button" class="tray" data-tray="UPDATES_BILLS" aria-pressed="false" aria-keyshortcuts="2">
+            <svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg>
+            <span class="tray-label">Updates &amp; bills</span><span class="tray-count" aria-label="Message count">0</span><kbd aria-hidden="true">2</kbd>
+          </button></li>
+          <li><button type="button" class="tray" data-tray="PROMOS_NEWSLETTERS" aria-pressed="false" aria-keyshortcuts="3">
+            <svg class="icon" aria-hidden="true"><use href="#i-news"/></svg>
+            <span class="tray-label">Promos &amp; newsletters</span><span class="tray-count" aria-label="Message count">0</span><kbd aria-hidden="true">3</kbd>
+          </button></li>
+          <li><button type="button" class="tray" data-tray="NOISE" aria-pressed="false" aria-keyshortcuts="4">
+            <svg class="icon" aria-hidden="true"><use href="#i-noise"/></svg>
+            <span class="tray-label">Noise</span><span class="tray-count" aria-label="Message count">0</span><kbd aria-hidden="true">4</kbd>
+          </button></li>
+        </ul>
+      </nav>
+      <footer class="rail-footer">
+        <button id="help" class="plain-button" type="button" aria-keyshortcuts="?" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-keys"/></svg><span>Shortcuts</span><kbd aria-hidden="true">?</kbd>
+        </button>
+        <div class="sample-badge" id="sample-rail" hidden><span class="badge-dot"></span>Sample data</div>
+      </footer>
+    </aside>
+
+    <section class="inbox" aria-labelledby="tray-heading">
+      <header class="inbox-header">
+        <div class="inbox-title">
+          <h2 id="tray-heading">Needs reply</h2>
+          <span id="list-count"></span>
+        </div>
+        <div class="search">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="search" maxlength="250" aria-label="Search this tray" placeholder="Search this tray" aria-keyshortcuts="/">
+          <kbd aria-hidden="true">/</kbd>
+        </div>
+      </header>
+      <p class="list-empty" id="list-state" role="status">Loading messages…</p>
+      <ul class="message-list" id="message-list" aria-label="Messages"></ul>
+      <footer class="inbox-footer" id="inbox-footer" hidden><span class="badge-dot"></span>Sample data</footer>
+    </section>
+
+    <section class="reader" aria-label="Reading pane">
+      <div class="reader-top">
+        <button class="plain-button back" id="back" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-left"/></svg><span>Back to tray</span>
+        </button>
+        <span class="reader-kind" id="reader-kind" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span>Message</span>
+        </span>
+        <button class="plain-button archive" id="archive" type="button" aria-keyshortcuts="E" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg><span>Archive</span><kbd aria-hidden="true">E</kbd>
+        </button>
+      </div>
+      <div class="reader-scroll" id="reader-scroll">
+        <div class="reader-empty" id="reader-empty" role="status">
+          <svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>
+          <p id="reader-state">Choose a message to read it here.</p>
+        </div>
+        <article class="message" id="message" hidden>
+          <header class="message-header">
+            <h2 id="subject" tabindex="-1"></h2>
+            <div class="sender">
+              <span class="avatar" id="avatar" aria-hidden="true"></span>
+              <div class="sender-address"><span id="sender-name"></span><span id="sender-address"></span></div>
+              <time id="message-date"></time>
+            </div>
+          </header>
+          <section class="reason" id="reason" aria-labelledby="reason-title" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+            <div>
+              <h3 id="reason-title">Why it’s here</h3>
+              <p id="triage-reason"></p>
+              <ul id="action-items" aria-label="Action items"></ul>
+            </div>
+          </section>
+          <div class="message-body" id="message-body"></div>
+          <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
+            <div class="draft-heading">
+              <div>
+                <svg class="icon" aria-hidden="true"><use href="#i-note"/></svg>
+                <h3 id="draft-title"><label for="draft-body">Reply draft</label></h3>
+              </div>
+              <span class="draft-status" id="draft-status"></span>
+            </div>
+            <textarea id="draft-body" rows="6" aria-describedby="word-count draft-feedback"></textarea>
+            <ul class="flags" id="flags" aria-label="Draft checks" hidden></ul>
+            <p class="draft-feedback" id="draft-feedback" role="status" hidden></p>
+            <footer class="draft-footer">
+              <span id="word-count"></span>
+              <div class="draft-tools">
+                <button class="action-button secondary" id="copy" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span>
+                </button>
+                <button class="action-button primary" id="save" type="button" aria-keyshortcuts="Control+S Meta+S">
+                  <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Save to Drafts</span>
+                </button>
+              </div>
+            </footer>
+          </section>
+        </article>
+        <footer class="inbox-footer" id="sample-reader" hidden><span class="badge-dot"></span>Sample data</footer>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+    <div class="dialog-heading">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <button class="icon-button" id="close-help" type="button" aria-label="Close shortcuts">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <dl>
+      <div><dt>Switch trays</dt><dd><kbd>1</kbd>–<kbd>4</kbd></dd></div>
+      <div><dt>Next or previous message</dt><dd><kbd>J</kbd> / <kbd>K</kbd></dd></div>
+      <div><dt>Open selected message</dt><dd><kbd>Enter</kbd></dd></div>
+      <div><dt>Archive message</dt><dd><kbd>E</kbd></dd></div>
+      <div><dt>Save to Drafts</dt><dd><kbd id="save-key">Ctrl</kbd> + <kbd>S</kbd></dd></div>
+      <div><dt>Search this tray</dt><dd><kbd>/</kbd></dd></div>
+      <div><dt>Show shortcuts</dt><dd><kbd>?</kbd></dd></div>
+    </dl>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
