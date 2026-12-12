@@ -1,0 +1,30 @@
+# Copy to inboxbird.yaml (or run `inboxbird init`). The IMAP password never goes here: put it in .env.
+
+provider: claude            # claude (Claude Code CLI) | codex (Codex CLI) | mock (no model, for testing)
+
+imap_host: imap.gmail.com   # Outlook / Microsoft 365: outlook.office365.com · Fastmail: imap.fastmail.com · iCloud: imap.mail.me.com
+imap_port: 993
+imap_user: you@yourdomain.com
+
+# Leave empty to let Inboxbird find them (RFC 6154 special-use folders).
+drafts_folder: ""
+sent_folder: ""
+archive_folder: ""
+
+max_emails_per_run: 50
+sent_sample_size: 40        # sent emails the tone learner reads
+
+agent_timeout_seconds: 120
+agent_min_interval_seconds: 2.0
+agent_batch_size: 10
+
+vip_senders:                # always Needs reply
+  - cofounder@yourdomain.com
+  - "@bigcustomer.com"
+
+link_allowlist:             # domains a draft may link to (plus links already in the email)
+  - yourdomain.com
+  - cal.com
+
+quiet_hours: "22:00-07:00"  # `inboxbird run --loop` pauses inside this window
+dashboard_port: 5566
