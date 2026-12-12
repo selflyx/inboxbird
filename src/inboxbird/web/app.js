@@ -134,6 +134,7 @@ async function refreshSummary() {
   const summary = await api("/api/summary");
   putText("headline", summary.headline);
   for (const id of ["sample-rail", "inbox-footer", "sample-reader"]) $(id).hidden = !summary.demo;
+  state.demo = Boolean(summary.demo);
   for (const button of trayButtons) {
     const count = summary.trays[button.dataset.tray] ?? 0;
     const badge = button.querySelector(".tray-count");
@@ -309,7 +310,9 @@ function renderDraft() {
   const writing = state.writing.has(draft.id);
   const finished = draft.status === "saved" || draft.status === "discarded";
   const status = $("draft-status");
-  status.textContent = dirty ? "Edited" : draftLabels[draft.status];
+  // Sample data never reaches a real mailbox, so say where a demo save went.
+  const label = draft.status === "saved" && state.demo ? "Saved locally (sample data)" : draftLabels[draft.status];
+  status.textContent = dirty ? "Edited" : label;
   status.dataset.status = dirty ? "edited" : draft.status;
   editor.value = state.localEdits.get(draft.id) ?? draft.body;
   editor.readOnly = writing || finished;
