@@ -150,7 +150,7 @@ def test_train_and_dry_run(tmp_path, monkeypatch, integrations):
 
     result = runner.invoke(cli.app, ["run", "--provider", "codex", "--dry-run"])
     assert result.exit_code == 0, result.output
-    assert "1 need a reply" in result.output
+    assert "1 needs a reply" in result.output
     assert "Drafts are local" in result.output
     assert integrations.draft_clients == [None]
     assert integrations.model[-1] == "codex"
@@ -201,7 +201,7 @@ def test_demo_status_and_dashboard_use_the_same_home(tmp_path, integrations):
     for _ in range(2):
         result = runner.invoke(cli.app, ["demo", "--home", str(sample)])
         assert result.exit_code == 0, result.output
-        assert "drafted   1 replies" in result.output
+        assert "drafted   1 reply in" in result.output
         assert "Open the dashboard" in result.output
     status = runner.invoke(cli.app, ["status", "--home", str(sample)])
     assert status.exit_code == 0, status.output

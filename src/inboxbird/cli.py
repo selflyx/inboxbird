@@ -241,7 +241,7 @@ def _run_cycle(db: DB, settings: Settings, runner: AgentRunner, *, dry_run: bool
         drafts = draft_all(db, runner, settings, mail=None if dry_run else mail)
     db.set_meta("last_run", now())
     db.audit("cli", "run", detail={"fetched": len(emails), "new": fetched, "dry_run": dry_run})
-    typer.echo(f"read      {len(emails)} unread emails · {fetched} new")
+    typer.echo(f"read      {_n(len(emails), 'unread email', 'unread emails')} · {fetched} new")
     _log_cycle(result, drafts, mode="dry-run" if dry_run else "live")
 
 
