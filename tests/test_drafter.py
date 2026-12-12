@@ -206,6 +206,23 @@ def test_mail_failure_keeps_pending_draft_available_for_an_explicit_retry(inbox)
     assert save_to_mailbox(db, pending.id, Mail(settings)).status == DraftStatus.SAVED
 
 
+def test_dry_run_drafts_reach_the_mailbox_on_the_next_live_run_exactly_once(inbox):
+    settings, db = inbox
+    add_email(db, "a")
+    add_email(db, "b")
+    dry, flagged = draft_all(db, Replies("Thursday works for me.", "Hi [Name], Thursday?"), settings, mail=None)
+    assert (dry.status, flagged.status) == (DraftStatus.PENDING, DraftStatus.FLAGGED)
+
+    mail = Mail(settings)
+    live = draft_all(db, Replies(), settings, mail)
+    assert [(d.email_id, d.status) for d in live] == [(dry.email_id, DraftStatus.SAVED)]
+    assert mail.saved == [(dry.email_id, "Thursday works for me.")]
+    assert db.draft_for_email(flagged.email_id).status == DraftStatus.FLAGGED
+
+    assert draft_all(db, Replies(), settings, mail) == []
+    assert len(mail.saved) == 1
+
+
 def test_save_rechecks_edited_body_limit_and_allowlist(inbox):
     settings, db = inbox
     add_email(db, "a")

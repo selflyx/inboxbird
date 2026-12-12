@@ -194,6 +194,12 @@ def draft_all(db: DB, runner: AgentRunner, settings: Settings, mail=None) -> lis
     drafts = []
     for email, _, existing in db.list_tray(Tray.NEEDS_REPLY, limit=-1):
         if existing is not None:
+            # A dry run leaves pending drafts local; the next live run puts them in the mailbox once.
+            if mail is not None and existing.status == DraftStatus.PENDING and existing.id is not None:
+                try:
+                    drafts.append(save_to_mailbox(db, existing.id, mail))
+                except ValueError:
+                    drafts.append(db.get_draft(existing.id))
             continue
         body = draft_reply(email, profile, runner)
         result = check_draft(body, email, max_words=max_words, link_allowlist=settings.link_allowlist)
