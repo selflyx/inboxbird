@@ -132,9 +132,12 @@ def learn_tone(sent: list[Email], runner: _Runner) -> str:
     stats = tone_stats(sent)
     if stats["sample_count"]:
         try:
-            answer = runner.ask(build_tone_prompt(sent, stats)).strip()
+            answer = runner.ask(build_tone_prompt(sent, stats))
         except Exception:
             return _fallback(stats)
+        # Models often end Markdown lines with two spaces or wrap the answer in a code fence.
+        answer = re.sub(r"^```\w*\n|\n```$", "", answer.strip())
+        answer = "\n".join(line.rstrip() for line in answer.replace("\r\n", "\n").split("\n")).strip()
         shape = (r"Max words: [1-9][0-9]{0,5}\nGreeting: [^\n]+\nSign-off: [^\n]+\n+"
                  r"## Style rules\n+[-*] [\s\S]+?\n+## Examples\n+([\s\S]+)")
         match = re.fullmatch(shape, answer.replace("\r\n", "\n"))

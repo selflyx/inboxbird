@@ -74,6 +74,15 @@ def test_runner_success_and_packaged_template(tmp_path, monkeypatch):
     assert "Look for recurring rhythm." in runner.prompts[0]
 
 
+def test_markdown_line_breaks_and_code_fence_are_accepted():
+    # Shape of a real Codex answer: two trailing spaces per line, blank line after headings.
+    answer = ("```markdown\nMax words: 52  \nGreeting: None  \nSign-off: None\n\n## Style rules\n\n- Be brief.\n\n"
+              "## Examples\n\n- haan, abhi kar sakte hain\n- done, can you check now?\n```")
+    profile = tone.learn_tone([sample("Hi! Ready now.")], Runner(answer))
+    assert profile.startswith("Max words: 52\nGreeting: None\nSign-off: None\n")
+    assert "haan, abhi kar sakte hain" in profile
+
+
 @pytest.mark.parametrize("answer", [None, "broken profile", "", "Max words: 10"])
 def test_fallback_is_parseable_and_anonymous(answer):
     sent = [sample("hey Jo,\nprivate@some.example has the report.\nThanks,\nKit\n-- \nSecret signature")]
