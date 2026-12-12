@@ -205,23 +205,27 @@ def _quiet_seconds(window: tuple[int, int] | None, current: datetime) -> float:
     return (end - minute) % 1440 * 60 - current.second - current.microsecond / 1_000_000
 
 
+def _n(count: int, one: str, many: str) -> str:
+    return f"{count} {one if count == 1 else many}"
+
+
 def _log_cycle(result: dict, drafts: list[Draft], *, mode: str) -> None:
     counts = result["by_tray"]
     flagged = sum(draft.status == DraftStatus.FLAGGED for draft in drafts)
     saved = sum(draft.status == DraftStatus.SAVED for draft in drafts)
     typer.echo(
-        f"sorted    {result['triaged']} emails -> "
-        f"{counts.get(Tray.NEEDS_REPLY, 0)} need a reply · "
+        f"sorted    {_n(result['triaged'], 'email', 'emails')} -> "
+        f"{_n(counts.get(Tray.NEEDS_REPLY, 0), 'needs a reply', 'need a reply')} · "
         f"{counts.get(Tray.UPDATES_BILLS, 0)} updates & bills · "
         f"{counts.get(Tray.PROMOS_NEWSLETTERS, 0)} promos · {counts.get(Tray.NOISE, 0)} noise"
     )
-    typer.echo(f"drafted   {len(drafts)} replies in your tone · {flagged} flagged by guardrails")
+    typer.echo(f"drafted   {_n(len(drafts), 'reply', 'replies')} in your tone · {flagged} flagged by guardrails")
     if mode == "demo":
         typer.echo("saved     nothing sent. Drafts wait for your OK.")
     elif mode == "dry-run":
         typer.echo("saved     dry run. Drafts are local for review.")
     else:
-        typer.echo(f"saved     {saved} replies to mailbox Drafts. Nothing sent.")
+        typer.echo(f"saved     {_n(saved, 'reply', 'replies')} to mailbox Drafts. Nothing sent.")
 
 
 def _run_cycle(db: DB, settings: Settings, runner: AgentRunner, *, dry_run: bool) -> None:
