@@ -13,3 +13,5 @@ NOTES/
 _agents/
 dist/
 build/
+.inboxbird-demo/
+.demo-home/

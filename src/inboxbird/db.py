@@ -191,7 +191,9 @@ class DB:
                    WHERE e.archived = 0 GROUP BY t.tray"""):
             trays[row["tray"]] = row["n"]
         drafts = {str(s): 0 for s in DraftStatus}
-        for row in self.conn.execute("SELECT status, COUNT(*) n FROM drafts GROUP BY status"):
+        # Count only drafts whose email is still in the inbox; archived mail no longer waits for the user.
+        for row in self.conn.execute("SELECT d.status, COUNT(*) n FROM drafts d JOIN emails e ON e.id = d.email_id "
+                                     "WHERE e.archived = 0 GROUP BY d.status"):
             drafts[row["status"]] = row["n"]
         urgent = self.conn.execute(
             """SELECT COUNT(*) FROM triage t JOIN emails e ON e.id = t.email_id

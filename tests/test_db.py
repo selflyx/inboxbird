@@ -47,6 +47,17 @@ def test_one_draft_per_email_and_saved_is_frozen(tmp_path):
     assert db.get_draft(did).body == "second"
 
 
+def test_summary_drafts_skip_archived_emails(tmp_path):
+    db = DB(tmp_path / "t.db")
+    kept, gone = _email(1), _email(2)
+    for e in (kept, gone):
+        db.upsert_email(e)
+        db.set_triage(Triage(e.id, Tray.NEEDS_REPLY, urgency=2))
+        db.upsert_draft(Draft(e.id, "reply"))
+    db.mark_archived(gone.id)
+    assert db.summary()["drafts"]["pending"] == 1
+
+
 def test_audit_and_meta(tmp_path):
     db = DB(tmp_path / "t.db")
     db.audit("mcp", "update_draft", "1", {"words": 40})

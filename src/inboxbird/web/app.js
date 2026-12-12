@@ -501,10 +501,12 @@ function help() {
 function keydown(event) {
   if (event.defaultPrevented || $("shortcuts").open || event.isComposing) return;
   const key = event.key.toLowerCase();
-  if ((event.metaKey || event.ctrlKey) && key === "s" && state.detail?.draft && !$("save").hidden &&
-      (!narrow.matches || workspace.dataset.reading === "true")) {
+  if ((event.metaKey || event.ctrlKey) && key === "s") {
+    // Always keep Ctrl/Cmd+S inside the app, so the browser's "Save page" dialog never opens.
     event.preventDefault();
-    saveDraft();
+    if (state.detail?.draft && !$("save").hidden && (!narrow.matches || workspace.dataset.reading === "true")) {
+      saveDraft();
+    }
     return;
   }
   if (event.metaKey || event.ctrlKey || event.altKey || event.target.closest("input, textarea, [contenteditable]")) return;
