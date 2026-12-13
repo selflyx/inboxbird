@@ -125,4 +125,4 @@ pytest -q
 
 Inboxbird is available under the [MIT License](LICENSE). Third-party acknowledgments are in [NOTICE](NOTICE).
 
-Built and maintained by [Selflyx](https://selflyx.com). We build and run production AI for technical teams.
+Built and maintained by [Selflyx](https://selflyx.com). We build, deploy and maintain AI systems in production.
