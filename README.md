@@ -2,12 +2,14 @@
 
 The open-source inbox assistant that lives inside your agent, on your Claude or ChatGPT plan. Sorts your inbox, drafts replies in your tone, never sends.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-1440-dark.png">
-  <img src="docs/screenshots/dashboard-1440-light.png" alt="Inboxbird sample inbox with a partial export report and a draft reply open">
-</picture>
+![Inboxbird sorts unread mail into four trays, drafts a reply in your tone and saves it to Drafts without sending](docs/demo.gif)
 
 [![CI](https://github.com/selflyx/inboxbird/actions/workflows/ci.yml/badge.svg)](https://github.com/selflyx/inboxbird/actions/workflows/ci.yml) [![License MIT](https://img.shields.io/badge/license-MIT-245e45)](LICENSE) ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-245e45)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-1440-dark.png">
+  <img src="docs/screenshots/dashboard-1440-light.png" alt="Inboxbird dashboard with a draft reply open">
+</picture>
 
 ## Inside your agent
 
