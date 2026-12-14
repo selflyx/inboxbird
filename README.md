@@ -46,6 +46,12 @@ Mailbox Drafts <-- Clean draft <-- Run checks <---------------+
 ## Quick start
 
 ```sh
+pip install inboxbird
+```
+
+Or clone the repository, so Claude can set it up for you:
+
+```sh
 git clone https://github.com/selflyx/inboxbird.git
 cd inboxbird
 ```
