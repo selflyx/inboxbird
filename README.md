@@ -2,13 +2,13 @@
 
 The open-source inbox assistant that lives inside your agent, on your Claude or ChatGPT plan. Sorts your inbox, drafts replies in your tone, never sends.
 
-![Inboxbird sorts unread mail into four trays, drafts a reply in your tone and saves it to Drafts without sending](docs/demo.gif)
+![Inboxbird sorts unread mail into four trays, drafts a reply in your tone and saves it to Drafts without sending](https://raw.githubusercontent.com/selflyx/inboxbird/main/docs/demo.gif)
 
-[![CI](https://github.com/selflyx/inboxbird/actions/workflows/ci.yml/badge.svg)](https://github.com/selflyx/inboxbird/actions/workflows/ci.yml) [![License MIT](https://img.shields.io/badge/license-MIT-245e45)](LICENSE) ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-245e45)
+[![CI](https://github.com/selflyx/inboxbird/actions/workflows/ci.yml/badge.svg)](https://github.com/selflyx/inboxbird/actions/workflows/ci.yml) [![License MIT](https://img.shields.io/badge/license-MIT-245e45)](https://github.com/selflyx/inboxbird/blob/main/LICENSE) ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-245e45)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-1440-dark.png">
-  <img src="docs/screenshots/dashboard-1440-light.png" alt="Inboxbird dashboard with a draft reply open">
+  <img src="https://raw.githubusercontent.com/selflyx/inboxbird/main/docs/screenshots/dashboard-1440-light.png" alt="Inboxbird dashboard with a draft reply open">
 </picture>
 
 ## Inside your agent
@@ -52,7 +52,7 @@ cd inboxbird
 
 ### Let Claude set it up
 
-Run `claude` in the cloned folder and say “Set up Inboxbird for me.” The setup steps are in [CLAUDE.md](CLAUDE.md).
+Run `claude` in the cloned folder and say “Set up Inboxbird for me.” The setup steps are in [CLAUDE.md](https://github.com/selflyx/inboxbird/blob/main/CLAUDE.md).
 
 ### Set it up yourself
 
@@ -111,7 +111,7 @@ Preview the configuration changes, apply them, and restart the agent if it was o
 
 **Which plans work?** Use an account that can sign in to the Claude Code or Codex CLI. Workspace administrators may control access. The demo needs neither an account nor a configured mailbox. [Claude Code account access](https://code.claude.com/docs/en/authentication) · [Codex plan access](https://developers.openai.com/codex/pricing)
 
-**Where do I review drafts?** Use the dashboard for the original message, triage reason, reply editor, and guardrail results. Saved drafts appear in the mailbox’s Drafts folder. Demo saves stay in its local database. [Dashboard guide](docs/dashboard.md)
+**Where do I review drafts?** Use the dashboard for the original message, triage reason, reply editor, and guardrail results. Saved drafts appear in the mailbox’s Drafts folder. Demo saves stay in its local database. [Dashboard guide](https://github.com/selflyx/inboxbird/blob/main/docs/dashboard.md)
 
 ## Contributing
 
@@ -125,6 +125,6 @@ pytest -q
 
 ## License and credits
 
-Inboxbird is available under the [MIT License](LICENSE). Third-party acknowledgments are in [NOTICE](NOTICE).
+Inboxbird is available under the [MIT License](https://github.com/selflyx/inboxbird/blob/main/LICENSE). Third-party acknowledgments are in [NOTICE](https://github.com/selflyx/inboxbird/blob/main/NOTICE).
 
 Built and maintained by [Selflyx](https://selflyx.com). We build, deploy and maintain AI systems in production.
