@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inboxbird"
-version = "0.1.0"
+version = "0.1.1"
 description = "The open-source inbox assistant that lives inside your agent, on your Claude or ChatGPT plan. Triages, drafts in your tone, never sends."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -1,5 +1,7 @@
 # Inboxbird
 
+<!-- mcp-name: io.github.selflyx/inboxbird -->
+
 The open-source inbox assistant that lives inside your agent, on your Claude or ChatGPT plan. Sorts your inbox, drafts replies in your tone, never sends.
 
 ![Inboxbird sorts unread mail into four trays, drafts a reply in your tone and saves it to Drafts without sending](https://raw.githubusercontent.com/selflyx/inboxbird/main/docs/demo.gif)
